@@ -4,8 +4,6 @@ using MegmmentClasses.Core.Entities;
 using AutoMapper;
 using MegmmentClasses.Core.DTOs;
 using MegmmentClasses.Models;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace MegmmentClasses.Controllers
 {
