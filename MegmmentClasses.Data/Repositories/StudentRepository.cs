@@ -3,6 +3,7 @@ using MegmmentClasses.Core.Repositories;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Linq;
 
 namespace MegmmentClasses.Data.Repositories
 {
@@ -50,6 +51,38 @@ namespace MegmmentClasses.Data.Repositories
         {
             var result = await _context.student.AddAsync(student);
             return result.Entity; 
+        }
+
+        public async Task<AppUser?> GetUserByCredentialsAsync(string userName, string password)
+        {
+            return await _context.Users
+                .Include(u => u.Student) // טעינת הסטודנט המקושר
+                .FirstOrDefaultAsync(u => u.UserName == userName && u.Password == password);
+        }
+
+        /// <summary>
+        /// פונקציה לסנכרון ראשוני: יוצרת משתמש לכל סטודנט שאין לו עדיין גישה
+        /// </summary>
+        public async Task<int> SyncStudentsToUsersAsync()
+        {
+            // מוצא סטודנטים שאינם קיימים בטבלת המשתמשים
+            var studentsWithoutAccount = await _context.student
+                .Where(s => !_context.Users.Any(u => u.StudentId == s.Id))
+                .ToListAsync();
+
+            if (!studentsWithoutAccount.Any()) return 0;
+
+            var newUsers = studentsWithoutAccount.Select(s => new AppUser
+            {
+                StudentId = s.Id,
+                UserName = s.Id,    // ברירת מחדל: ת"ז
+                Password = s.Phone  // ברירת מחדל: טלפון
+            }).ToList();
+
+            await _context.Users.AddRangeAsync(newUsers);
+            await _context.SaveChangesAsync();
+
+            return newUsers.Count;
         }
 
         public async Task SaveAsync()

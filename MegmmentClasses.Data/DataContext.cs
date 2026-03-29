@@ -8,7 +8,7 @@ namespace MegmmentClasses.Data
         public DbSet<Course> course { get; set; }
         public DbSet<Student> student { get; set; }
         public DbSet<Teacher> teacher { get; set; }
-
+        public DbSet<AppUser> Users { get; set; }
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=MegmmentClassesDB");

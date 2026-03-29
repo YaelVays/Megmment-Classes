@@ -34,6 +34,7 @@ namespace MegmmentClasses.Data.Repositories
         {
             var c = await GetByCodeAsync(course.Id);
             c.TeacherId = course.TeacherId;
+            c.NameCourse = course.NameCourse;
             c.Students = course.Students;
             c.Time = course.Time;
             c.Days = course.Days;

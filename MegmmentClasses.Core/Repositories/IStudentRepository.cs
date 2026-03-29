@@ -15,6 +15,8 @@ namespace MegmmentClasses.Core.Repositories
         public Task<Student> DeleteAsync(string id);
         public Task<Student> UpdateAsync(Student student);
         public Task<Student> AddAsync(Student student);
+        public Task<int> SyncStudentsToUsersAsync();
+        public Task<AppUser?> GetUserByCredentialsAsync(string userName, string password);
         public Task SaveAsync();
     }
 }

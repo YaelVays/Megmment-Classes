@@ -4,13 +4,14 @@ using MegmmentClasses.Core.Entities;
 using AutoMapper;
 using MegmmentClasses.Core.DTOs;
 using MegmmentClasses.Models;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace MegmmentClasses.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize] // חובה להיות מחובר
     public class TeachersController : ControllerBase
     {
         private readonly ITeacherService _teacherService;
@@ -24,23 +25,28 @@ namespace MegmmentClasses.Controllers
 
         // GET: api/Teachers
         [HttpGet]
-        public async Task<List<TeacherDTO>> Get()//await
+        public async Task<ActionResult<List<TeacherDTO>>> Get()
         {
-            var teachers = _teacherService.GetAllAsync();
-            var teacherDtos = _mapper.Map<List<TeacherDTO>>(teachers.Result);
-
-            return teacherDtos;
+            // כולם יכולים לראות את רשימת המורים
+            var teachers = await _teacherService.GetAllAsync();
+            var teacherDtos = _mapper.Map<List<TeacherDTO>>(teachers);
+            return Ok(teacherDtos);
         }
 
         // GET api/Teachers/5
         [HttpGet("{id}")]
-        public async Task<ActionResult> Get(string id)
+        public async Task<ActionResult<TeacherDTO>> Get(string id)
         {
             var teacher = await _teacherService.GetByIdAsync(id);
+            if (teacher == null) return NotFound();
 
-            if (teacher == null)
+            // לוגיקה: מורה יכול לראות רק את עצמו (אלא אם הוא אדמין)
+            var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value;
+
+            if (currentUserRole == "Teacher" && currentUserId != id)
             {
-                return NotFound();
+                return Forbid();
             }
 
             var teacherDto = _mapper.Map<TeacherDTO>(teacher);
@@ -49,55 +55,48 @@ namespace MegmmentClasses.Controllers
 
         // POST api/Teachers
         [HttpPost]
+        [Authorize(Roles = "Admin")] // רק מנהל מוסיף מורים חדשים
         public async Task<ActionResult> Post([FromBody] TeacherPModel model)
         {
             var existingTeacher = await _teacherService.GetByIdAsync(model.Id);
-            if (existingTeacher != null)
-            {
-                return Conflict("Teacher already exists");
-            }
+            if (existingTeacher != null) return Conflict("המורה כבר קיים");
 
-            var teacherEntity = new Teacher
-            {
-                Id = model.Id,
-                Name = model.Name,
-                Phone = model.Phone
-            };
-
+            var teacherEntity = _mapper.Map<Teacher>(model);
             var createdTeacher = await _teacherService.AddAsync(teacherEntity);
-            return Ok(createdTeacher);
+
+            return Ok(_mapper.Map<TeacherDTO>(createdTeacher));
         }
 
         // PUT api/Teachers/5
         [HttpPut("{id}")]
         public async Task<ActionResult> Put(string id, [FromBody] TeacherPModel model)
         {
-            var existingTeacher = await _teacherService.GetByIdAsync(id);
-            if (existingTeacher == null)
+            var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var currentUserRole = User.FindFirst(ClaimTypes.Role)?.Value;
+
+            // מורה יכול לערוך רק את עצמו. מנהל יכול הכל.
+            if (currentUserRole == "Teacher" && currentUserId != id)
             {
-                return NotFound();
+                return Forbid();
             }
 
-            var teacherToUpdate = new Teacher
-            {
-                Id = id,
-                Name = model.Name,
-                Phone = model.Phone
-            };
+            var existingTeacher = await _teacherService.GetByIdAsync(id);
+            if (existingTeacher == null) return NotFound();
+
+            var teacherToUpdate = _mapper.Map<Teacher>(model);
+            teacherToUpdate.Id = id;
 
             var updatedTeacher = await _teacherService.UpdateAsync(teacherToUpdate);
-            return Ok(updatedTeacher);
+            return Ok(_mapper.Map<TeacherDTO>(updatedTeacher));
         }
 
         // DELETE api/Teachers/5
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")] // רק מנהל מוחק מורים
         public async Task<ActionResult> Delete(string id)
         {
-            var t = await _teacherService.DeleteAsync(id);
-            if (t == null)
-            {
-                return NotFound();
-            }
+            var result = await _teacherService.DeleteAsync(id);
+            if (result == null) return NotFound();
             return NoContent();
         }
     }
